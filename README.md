@@ -4,9 +4,9 @@ A small, interactive CPU scheduling simulator demonstrating **Round Robin schedu
 
 ## Open and run
 
-- Open [`index.html`](index.html) in a browser to run the simulator. No installation or external libraries are required.
+- **[Launch the interactive simulator](https://madiha-maha.github.io/round-robin-cpu-scheduling/)** (GitHub Pages; deployment starts automatically when the workflow runs).
 - The repository's main page displays the sample result below, so opening the repository does not lead to an empty page or a 404.
-- To use a local copy: `git clone https://github.com/Madiha-Maha/round-robin-cpu-scheduling.git`, then open `index.html`.
+- To use a local copy: `git clone https://github.com/Madiha-Maha/round-robin-cpu-scheduling.git`, then open `index.html` in a browser. No installation or external libraries are required.
 
 Enter each process's arrival and burst times, set a positive time quantum, and select **Run simulation**. The execution timeline and per-process results update in the page.
 
