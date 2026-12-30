@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interactive Round Robin CPU scheduling simulator using a circular queue.">
+  <title>Round Robin CPU Scheduling Simulator</title>
+  <style>
+    :root { color-scheme: light; --ink: #172033; --muted: #64748b; --line: #dce4ef; --blue: #2563eb; --bg: #f5f8fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { width: min(980px, calc(100% - 32px)); margin: 40px auto; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.15; }
+    h2 { margin: 0 0 16px; font-size: 1.2rem; }
+    p { margin: 0; color: var(--muted); }
+    .card { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin: 16px 0; box-shadow: 0 4px 16px #13294b0a; }
+    .toolbar { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    label { display: grid; gap: 6px; font-weight: 600; }
+    input { width: 100%; padding: 9px 10px; border: 1px solid #bac7d8; border-radius: 8px; color: var(--ink); font: inherit; }
+    input[type="number"] { width: 125px; }
+    input:focus { outline: 3px solid #2563eb30; border-color: var(--blue); }
+    button { border: 0; border-radius: 8px; padding: 10px 15px; background: var(--blue); color: white; font: inherit; font-weight: 650; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #eaf0f8; color: #23324a; }
+    button.secondary:hover { background: #dbe6f5; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { color: #475569; font-size: .9rem; }
+    td input { min-width: 90px; }
+    td:first-child input { min-width: 110px; }
+    .remove { padding: 7px 10px; }
+    .error { min-height: 1.5em; margin-top: 10px; color: #b42318; font-weight: 600; }
+    .hidden { display: none; }
+    .gantt { display: flex; overflow-x: auto; padding: 20px 0 8px; }
+    .segment { flex: 0 0 auto; min-width: 74px; text-align: center; position: relative; border: 1px solid #8ba7d4; background: #e9f1ff; padding: 12px 10px; font-weight: 700; }
+    .segment + .segment { border-left: 0; }
+    .segment small { display: block; position: absolute; bottom: -25px; left: -5px; font-weight: 500; color: var(--muted); }
+    .segment:last-child::after { content: attr(data-end); position: absolute; bottom: -25px; right: -5px; color: var(--muted); font-weight: 500; }
+    .averages { display: flex; gap: 24px; flex-wrap: wrap; font-weight: 650; margin-top: 16px; }
+    .note { font-size: .92rem; margin-top: 10px; }
+    @media (max-width: 560px) { main { margin: 24px auto; } .card { padding: 16px; } th, td { padding: 8px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Round Robin CPU Scheduling</h1>
+      <p>Simulate preemptive scheduling with a circular ready queue and calculate each process's waiting and turnaround time.</p>
+    </header>
+
+    <section class="card" aria-labelledby="input-heading">
+      <h2 id="input-heading">Process input</h2>
+      <div class="toolbar">
+        <label for="quantum">Time quantum
+          <input id="quantum" type="number" min="1" step="1" value="2">
+        </label>
+        <button id="add-process" class="secondary" type="button">Add process</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Process</th><th>Arrival time</th><th>Burst time</th><th><span class="visually-hidden">Action</span></th></tr></thead>
+          <tbody id="processes">
+            <tr><td><input aria-label="Process name" value="P1"></td><td><input aria-label="P1 arrival time" type="number" min="0" step="1" value="0"></td><td><input aria-label="P1 burst time" type="number" min="1" step="1" value="5"></td><td><button class="remove secondary" type="button" aria-label="Remove P1">Remove</button></td></tr>
+            <tr><td><input aria-label="Process name" value="P2"></td><td><input aria-label="P2 arrival time" type="number" min="0" step="1" value="1"></td><td><input aria-label="P2 burst time" type="number" min="1" step="1" value="4"></td><td><button class="remove secondary" type="button" aria-label="Remove P2">Remove</button></td></tr>
+            <tr><td><input aria-label="Process name" value="P3"></td><td><input aria-label="P3 arrival time" type="number" min="0" step="1" value="2"></td><td><input aria-label="P3 burst time" type="number" min="1" step="1" value="2"></td><td><button class="remove secondary" type="button" aria-label="Remove P3">Remove</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button id="simulate" type="button">Run simulation</button><button id="reset" class="secondary" type="button">Load example</button></div>
+      <div id="error" class="error" role="alert" aria-live="polite"></div>
+      <p class="note">Arrival and burst times must be whole numbers; burst time and quantum must be greater than zero.</p>
+    </section>
+
+    <section id="results" class="card" aria-labelledby="results-heading" aria-live="polite">
+      <h2 id="results-heading">Simulation output</h2>
+      <div id="gantt" class="gantt" aria-label="CPU execution timeline"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Completion</th><th>Turnaround</th><th>Waiting</th></tr></thead>
+          <tbody id="result-rows"></tbody>
+        </table>
+      </div>
+      <div id="averages" class="averages"></div>
+    </section>
+  </main>
+  <script>
+    class CircularQueue {
+      constructor(capacity) {
+        this.items = new Array(Math.max(1, capacity));
+        this.head = 0;
+        this.size = 0;
+      }
+      enqueue(value) {
+        if (this.size === this.items.length) throw new Error("Ready queue capacity exceeded.");
+        this.items[(this.head + this.size) % this.items.length] = value;
+        this.size += 1;
+      }
+      dequeue() {
+        if (this.size === 0) return undefined;
+        const value = this.items[this.head];
+        this.items[this.head] = undefined;
+        this.head = (this.head + 1) % this.items.length;
+        this.size -= 1;
+        return value;
+      }
+      get empty() { return this.size === 0; }
+    }
+
+    const body = document.getElementById("processes");
+    const errorBox = document.getElementById("error");
+    let nextProcessNumber = 4;
+
+    function updateRemoveButtons() {
+      const rows = [...body.rows];
+      rows.forEach((row) => {
+        const button = row.querySelector(".remove");
+        button.disabled = rows.length === 1;
+        button.setAttribute("aria-label", `Remove ${row.cells[0].querySelector("input").value || "process"}`);
+      });
+    }
+
+    function addProcess(name = `P${nextProcessNumber++}`, arrival = 0, burst = 1) {
+      const row = body.insertRow();
+      const nameCell = row.insertCell();
+      const arrivalCell = row.insertCell();
+      const burstCell = row.insertCell();
+      const actionCell = row.insertCell();
+      nameCell.innerHTML = '<input aria-label="Process name">';
+      arrivalCell.innerHTML = '<input aria-label="Arrival time" type="number" min="0" step="1">';
+      burstCell.innerHTML = '<input aria-label="Burst time" type="number" min="1" step="1">';
+      nameCell.querySelector("input").value = name;
+      arrivalCell.querySelector("input").value = arrival;
+      burstCell.querySelector("input").value = burst;
+      actionCell.innerHTML = '<button class="remove secondary" type="button">Remove</button>';
+      updateRemoveButtons();
+    }
+
+    function collectProcesses() {
+      const rows = [...body.rows];
+      if (rows.length === 0 || rows.length > 100) throw new Error("Enter between 1 and 100 processes.");
+      const usedNames = new Set();
+      return rows.map((row, index) => {
+        const [nameInput, arrivalInput, burstInput] = row.querySelectorAll("input");
+        const name = nameInput.value.trim();
+        const arrival = Number(arrivalInput.value);
+        const burst = Number(burstInput.value);
+        if (!name) throw new Error(`Process ${index + 1} needs a name.`);
+        if (usedNames.has(name)) throw new Error(`Process name “${name}” must be unique.`);
+        if (!Number.isSafeInteger(arrival) || arrival < 0) throw new Error(`${name}: arrival time must be a non-negative whole number.`);
+        if (!Number.isSafeInteger(burst) || burst < 1) throw new Error(`${name}: burst time must be a positive whole number.`);
+        usedNames.add(name);
+        return { name, arrival, burst, remaining: burst, inputOrder: index, completion: 0 };
+      });
+    }
+
+    function simulate(processes, quantum) {
+      const arrivals = [...processes].sort((a, b) => a.arrival - b.arrival || a.inputOrder - b.inputOrder);
+      const queue = new CircularQueue(processes.length);
+      const timeline = [];
+      let next = 0;
+      let time = 0;
+      let completed = 0;
+      const addArrivals = () => {
+        while (next < arrivals.length && arrivals[next].arrival <= time) queue.enqueue(arrivals[next++]);
+      };
+
+      while (completed < processes.length) {
+        addArrivals();
+        if (queue.empty) {
+          const nextArrival = arrivals[next].arrival;
+          if (nextArrival > time) timeline.push({ name: "Idle", start: time, end: nextArrival });
+          time = nextArrival;
+          addArrivals();
+        }
+        const process = queue.dequeue();
+        const start = time;
+        time += Math.min(quantum, process.remaining);
+        process.remaining -= time - start;
+        timeline.push({ name: process.name, start, end: time });
+        addArrivals();
+        if (process.remaining > 0) queue.enqueue(process);
+        else {
+          process.completion = time;
+          completed += 1;
+        }
+      }
+      return { timeline, processes };
+    }
+
+    function render(result) {
+      const gantt = document.getElementById("gantt");
+      gantt.replaceChildren();
+      result.timeline.forEach((part) => {
+        const segment = document.createElement("div");
+        segment.className = "segment";
+        segment.dataset.end = part.end;
+        segment.textContent = part.name;
+        const start = document.createElement("small");
+        start.textContent = part.start;
+        segment.append(start);
+        gantt.append(segment);
+      });
+
+      const resultRows = document.getElementById("result-rows");
+      resultRows.replaceChildren();
+      let totalWaiting = 0;
+      let totalTurnaround = 0;
+      result.processes.forEach((process) => {
+        const turnaround = process.completion - process.arrival;
+        const waiting = turnaround - process.burst;
+        totalWaiting += waiting;
+        totalTurnaround += turnaround;
+        const row = resultRows.insertRow();
+        [process.name, process.arrival, process.burst, process.completion, turnaround, waiting].forEach((value) => {
+          const cell = row.insertCell();
+          cell.textContent = value;
+        });
+      });
+      document.getElementById("averages").textContent = `Average waiting time: ${(totalWaiting / result.processes.length).toFixed(2)}   |   Average turnaround time: ${(totalTurnaround / result.processes.length).toFixed(2)}`;
+    }
+
+    function run() {
+      errorBox.textContent = "";
+      try {
+        const quantum = Number(document.getElementById("quantum").value);
+        if (!Number.isSafeInteger(quantum) || quantum < 1) throw new Error("Time quantum must be a positive whole number.");
+        render(simulate(collectProcesses(), quantum));
+      } catch (error) {
+        errorBox.textContent = error.message;
+      }
+    }
+
+    document.getElementById("simulate").addEventListener("click", run);
+    document.getElementById("add-process").addEventListener("click", () => addProcess());
+    document.getElementById("reset").addEventListener("click", () => {
+      body.replaceChildren();
+      addProcess("P1", 0, 5);
+      addProcess("P2", 1, 4);
+      addProcess("P3", 2, 2);
+      document.getElementById("quantum").value = 2;
+      run();
+    });
+    body.addEventListener("click", (event) => {
+      if (event.target.matches(".remove") && body.rows.length > 1) {
+        event.target.closest("tr").remove();
+        updateRemoveButtons();
+      }
+    });
+    body.addEventListener("input", (event) => {
+      if (event.target.matches("input[aria-label='Process name']")) updateRemoveButtons();
+    });
+    updateRemoveButtons();
+    run();
+  </script>
+</body>
+</html>
